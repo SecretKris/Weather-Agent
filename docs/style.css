@@ -211,3 +211,4 @@ section.opening .twocol > div { min-width: 0; }
 @media (max-width: 520px) { section.opening th, section.opening td { padding: 6px 6px; } }
 #op-slopes td:last-child { white-space: nowrap; }
 .opann { color: var(--v-great); font-weight: 600; }
+@media (max-width: 520px) { #op-hours table { font-size: .82rem; } #op-hours th, #op-hours td { padding: 6px 4px; } }
