@@ -184,21 +184,29 @@
     sec.hidden = false;
     const ms = op.milestones, g = op.guns, mine = state.profile;
     const order = [mine, ...Object.keys(ms).filter((k) => k !== mine)].filter((k) => ms[k]);
-    $("#op-h").textContent = `Getting ${s.name} running`;
+    const ann = op.announced;
+    $("#op-h").textContent = ann ? `${s.name} opening` : `Getting ${s.name} running`;
     const big = ms.groomed, park = ms.park;
-    $("#op-lede").textContent = `${s.name} has ${op.slopes.map((x) => `${x.name.toLowerCase()} (${x.length_m} m)`).join(", ")}${op.vertical_m ? `, on ${op.vertical_m} m of vertical` : ""}. `
+    const list = (a) => (a.length > 1 ? a.slice(0, -1).join(", ") + " and " + a[a.length - 1] : a[0] || "");
+    if (ann) $("#op-lede").innerHTML = `<b class="opann">Announced by the resort: opens ${fmtDate(ann.date)}</b> with the ${list(ann.open.map((x) => x.toLowerCase()))} (${ann.source}). `
+      + (park && !park.announced ? `The ${park.stage.toLowerCase()} is not open yet; it needs about ${M3(park.extra_m3)} m³ more snow, so the forecast cold decides when it follows.` : "");
+    else $("#op-lede").textContent = `${s.name} has ${op.slopes.map((x) => `${x.name.toLowerCase()} (${x.length_m} m)`).join(", ")}${op.vertical_m ? `, on ${op.vertical_m} m of vertical` : ""}. `
       + `Covering them takes about ${M3(park ? park.snow_m3 : big.snow_m3)} m³ of machine snow. The resort runs ${g.count} snow guns (${g.label}), so the forecast cold decides when it can open.`;
     const tile = (k) => {
       const m = ms[k];
+      if (m.announced) return [m.label + (k === mine ? " · your style" : ""), fmtDate(m.date), `announced by the resort · ${ann.source}`];
       const head = m.date ? fmtDate(m.date) : m.earliest ? `Maybe ${fmtDM(m.earliest)}` : "Not in 16 days";
       let sub;
       if (m.date) sub = `${m.opened_models} of ${m.n} models${m.earliest !== m.latest ? ` · range ${fmtDM(m.earliest)}–${fmtDM(m.latest)}` : ""}${m.weekend && m.weekend !== m.date ? ` · first weekend ${fmtDM(m.weekend)}` : ""}`;
-      else sub = (m.earliest ? `only ${m.opened_models} of ${m.n} models get there · ` : "") + (m.remaining_h5 != null ? `the rest are about ${m.remaining_h5} h of −5 °C snowmaking short` : `${m.opened_models} of ${m.n} models get there`);
+      if (m.date && ann) sub += " · not announced yet";
+      if (!m.date && ann && m.extra_hours_at) sub = (m.earliest ? `only ${m.opened_models} of ${m.n} models get there · ` : "") + `needs ${M3(m.extra_m3)} m³ more, about ${m.extra_hours_at["-5"]} h at −5 °C`;
+      else if (!m.date) sub = (m.earliest ? `only ${m.opened_models} of ${m.n} models get there · ` : "") + (m.remaining_h5 != null ? `the rest are about ${m.remaining_h5} h of −5 °C snowmaking short` : `${m.opened_models} of ${m.n} models get there`);
       return [m.label + (k === mine ? " · your style" : ""), head, sub];
     };
     const q5 = op.rate_m3h["-5"];
     const facts = [...order.map(tile),
-      ["Snow to make", park ? `${M3(big.snow_m3)} · ${M3(park.snow_m3)} m³` : `${M3(big.snow_m3)} m³`, park ? "central run · with beginner hill and snowpark" : big.stage.toLowerCase()],
+      ...(ann && ann.hours && ann.hours.length ? [["Opening week hours", `${fmtDate(ann.hours[0].date).split(" ")[0]} ${ann.hours[0].from}–${ann.hours[0].to}`, ann.hours.slice(1).map((d) => `${fmtDate(d.date).split(" ")[0]} ${d.from}–${d.to}`).join(" · ")]] : []),
+      ["Snow to make", park ? `${M3(big.snow_m3)} · ${M3(park.snow_m3)} m³` : `${M3(big.snow_m3)} m³`, park ? "central run · all slopes including the snowpark" : big.stage.toLowerCase()],
       ["Snow guns", `${g.count} guns`, `${g.label} · about ${q5} m³ an hour together at −5 °C wet-bulb`],
       ["Snowmaking hours ahead", `${op.gun_hours} h`, "wet-bulb cold enough in the next 15 days (median model)"]];
     $("#op-facts").innerHTML = facts.map(([k, v, sub]) => `<div><dt>${k}</dt><dd>${v}</dd><dd class="sub">${sub}</dd></div>`).join("");
@@ -249,7 +257,8 @@
     const ws = Object.keys(op.rate_m3h);
     $("#op-hours").innerHTML = `<table><thead><tr><th>Wet-bulb</th>${ws.map((w) => `<th>${T(+w, 0)}°</th>`).join("")}</tr></thead><tbody>
       <tr><td>Snow per hour</td>${ws.map((w) => `<td>${op.rate_m3h[w]} m³</td>`).join("")}</tr>
-      ${Object.keys(ms).map((k) => `<tr><td>${ms[k].label}</td>${ws.map((w) => `<td>${ms[k].hours_at[w] ?? "–"} h</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+      ${Object.keys(ms).map((k) => `<tr><td>${ms[k].label}${ms[k].announced ? " (done)" : ""}</td>${ws.map((w) => `<td>${ms[k].hours_at[w] ?? "–"} h</td>`).join("")}</tr>`).join("")}
+      ${Object.keys(ms).filter((k) => ms[k].extra_hours_at).map((k) => `<tr><td>${ms[k].stage}: still to make</td>${ws.map((w) => `<td><b>${ms[k].extra_hours_at[w] ?? "–"} h</b></td>`).join("")}</tr>`).join("")}</tbody></table>`;
     $("#op-note").textContent = `Slope lengths are from the resort; widths, park size and depths are estimates that can be edited in config/spots.json. Gun output follows manufacturer figures for mid-size fan guns, trimmed to ${Math.round((g.efficiency || 1) * 100)}% for real-world losses. ${(g.groups || []).map((x) => `${x.count} ${x.type}${x.count !== 1 ? "s" : ""}: ${x.note || ""}`).join(" ")} With all guns running, water and pump capacity can be the real limit, so treat these hours as a best case.`;
   }
 

@@ -10,14 +10,14 @@
     {"id": "sarkankalns", "name": "Sarkaņkalns", "region": "Rēzekne / Latgale","lat": 56.510, "lon": 27.340, "elevation": 180, "kind": "ski"},
     {"id": "briezkalns",  "name": "Briežkalns",  "region": "Ērgļi / Madona",   "lat": 56.9077, "lon": 25.6305, "elevation": 190, "kind": "ski",
      "resort": {
-       "_comment": "Sizes from briezkalns.lv (330 m central run, 130 m beginner hill, snowpark, kids' park) and skiresort.info (173-205 m, 32 m vertical). Widths, park size and snow depths are NOT published: they are estimates, marked 'estimate'. Edit them if you learn the real numbers.",
+       "_comment": "Sizes from briezkalns.lv (330 m central run, 130 m beginner hill, small snowpark, snowpark; opening announcement) and skiresort.info (173-205 m, 32 m vertical). Widths, park size and snow depths are NOT published: they are estimates, marked 'estimate'. Edit them if you learn the real numbers.",
        "vertical_m": 32,
        "slopes": [
          {"id": "central",  "name": "Central run",   "length_m": 330, "width_m": 30, "depth_cm": 40, "features_m3": 0,   "size": "length published, width estimate"},
          {"id": "beginner", "name": "Beginner hill", "length_m": 130, "width_m": 25, "depth_cm": 35, "features_m3": 0,   "size": "length published, width estimate"},
-         {"id": "park",     "name": "Snowpark",      "length_m": 120, "width_m": 30, "depth_cm": 50, "features_m3": 400, "size": "estimate (no size published)"},
-         {"id": "minipark", "name": "Kids' park",    "length_m": 60,  "width_m": 15, "depth_cm": 40, "features_m3": 60,  "size": "estimate (no size published)"}
-       ],
+         {"id": "minipark", "name": "Small snowpark", "length_m": 60,  "width_m": 15, "depth_cm": 40, "features_m3": 60,  "size": "estimate (no size published)"},
+         {"id": "park",     "name": "Snowpark",      "length_m": 120, "width_m": 30, "depth_cm": 50, "features_m3": 400, "size": "estimate (no size published)"}
+                ],
        "guns": {"efficiency": 0.7,
                 "groups": [
                   {"count": 2, "type": "new fan gun", "output": 1.0, "start_wb": -2.0,
@@ -26,7 +26,12 @@
                    "note": "Model not published: assumed to make 60% of a new fan gun's snow and to need -3 C wet-bulb to start."}
                 ]},
        "milestones": {"groomed": "central", "park": "park"},
-       "weekends_first": true
+       "weekends_first": true,
+       "announced": {"date": "2026-12-02", "open": ["central", "beginner", "minipark"], "source": "briezkalns.lv",
+                     "text": "Briežkalns atveras trešdien, 2. decembrī! Atvērta centrālā trase, mācību kalns un mazais snovparks.",
+                     "hours": [{"date": "2026-12-02", "from": "16:00", "to": "22:00"}, {"date": "2026-12-03", "from": "16:00", "to": "22:00"},
+                               {"date": "2026-12-04", "from": "16:00", "to": "22:00"}, {"date": "2026-12-05", "from": "10:00", "to": "22:00"},
+                               {"date": "2026-12-06", "from": "10:00", "to": "20:00"}]}
      }},
     {"id": "riga",        "name": "Rīga",        "region": "City reference",   "lat": 56.946, "lon": 24.106, "elevation": 6,   "kind": "city"}
   ]

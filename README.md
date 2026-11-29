@@ -18,6 +18,8 @@ For a spot with a `resort` block in `config/spots.json` the agent goes further t
 3. Every weather model builds the slopes hour by hour, in config order, losing snow in thaws; natural snow lowers what is still needed.
 4. The central run opens the day after it is covered (groomed style); the snowpark the day after it is covered too (freestyle style). The earliest ski day is the date at least half of the models reach.
 
+**Announced openings.** When a resort publishes its opening, add an `announced` block to its `resort` config (date, ids of the slopes that open, hours, source). Those slopes then count as built and open from that date, and only the slopes still closed (for Briežkalns the main snowpark) are forecast, never earlier than the announced day. Briežkalns: opens Wed 2 Dec 2026 with the central run, learning hill and small snowpark.
+
 ## Stratosphere watch (polar vortex and sudden warmings)
 
 A second module, `agent/strat.py`, runs after the snow agent and writes `docs/data/strat.json`. The dashboard shows it as its own section.

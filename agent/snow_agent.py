@@ -264,8 +264,15 @@ def resort_setup(resort):
     guns = {"count": sum(gr["count"] for gr in groups), "efficiency": eff,
             "groups": [{k: gr.get(k) for k in ("count", "type", "output", "start_wb", "note")} for gr in groups],
             "label": " + ".join(f"{gr['count']} {gr['type']}{'s' if gr['count'] != 1 else ''}" for gr in groups)}
+    ann = resort.get("announced")
+    built = -1   # index of the last slope the resort has announced as open (they must come first in the list)
+    if ann:
+        for k, sid in enumerate(ids):
+            if sid not in ann.get("open", []):
+                break
+            built = k
     return {"stages": stages, "rate": rate, "miles": miles, "open_area": open_area, "guns": guns,
-            "depth_cm": stages[0]["depth_cm"]}
+            "depth_cm": stages[0]["depth_cm"], "announced": ann, "built": built}
 
 
 def stage_need(stages, upto, nat_cm):
@@ -281,7 +288,8 @@ def run_plan(plan, T, tw, rain, nat, start, n):
     total_area = sum(st["area_m2"] for st in stages[:max(miles.values()) + 1])
     depth = plan["depth_cm"] / 100
     cap = stage_need(stages, len(stages) - 1, 0) * 1.05   # guns stop once every slope is built (topping up after melt)
-    v, done = 0.0, {}
+    v = stage_need(stages, plan["built"], 0) if plan["built"] >= 0 else 0.0   # announced slopes: snow already made
+    done = {}
     vol, need = [None] * n, {pid: [None] * n for pid in miles}
     gun_h = 0
     for i in range(start, n):
@@ -317,8 +325,21 @@ def plan_summary(spot, plan, runs, times, start, n, dates):
                                                       "area_m2", "snow_m3", "size")})
     out["rate_m3h"] = {str(w): r1(plan["rate"](w), 0) for w in HOURS_AT}
     labels = {"groomed": "Central run open", "park": "Snowpark ready"}
+    ann, built = plan["announced"], plan["built"]
+    if ann:
+        out["announced"] = {"date": ann["date"], "source": ann.get("source"), "text": ann.get("text"),
+                            "hours": ann.get("hours", []),
+                            "open": [st["name"] for st in plan["stages"][:built + 1]]}
+        out["weekends_first"] = False   # the resort has published its own opening days
     for pid, k in plan["miles"].items():
         base = stage_need(plan["stages"], k, 0)
+        if ann and k <= built:   # the resort has said when this slope opens
+            out["milestones"][pid] = {"label": labels.get(pid, pid), "stage": plan["stages"][k]["name"],
+                                      "snow_m3": round(base), "water_m3": round(base / SNOW_PER_WATER),
+                                      "announced": True, "date": ann["date"], "earliest": ann["date"],
+                                      "latest": ann["date"], "n": None, "prob": None, "opened_models": None,
+                                      "hours_at": {str(w): (round(base / plan["rate"](w)) if plan["rate"](w) > 0 else None) for w in HOURS_AT}}
+            continue
         voters, opened, remaining = [], [], []
         for mid, r in runs.items():
             if r["last"] is None or (r["last"] - start) < PLAN_MIN_DAYS * 24:
@@ -326,6 +347,8 @@ def plan_summary(spot, plan, runs, times, start, n, dates):
             voters.append(mid)
             if pid in r["done"]:
                 d = (date.fromisoformat(times[r["done"][pid]][:10]) + timedelta(days=1)).isoformat()
+                if ann and d < ann["date"]:   # nothing opens before the resort's own opening day
+                    d = ann["date"]
                 opened.append(d)
             else:
                 remaining.append(max(0.0, r["need"][pid][r["last"]] - r["vol"][r["last"]]))
@@ -344,6 +367,10 @@ def plan_summary(spot, plan, runs, times, start, n, dates):
             while d.weekday() < 5:
                 d += timedelta(days=1)
             ms["weekend"] = d.isoformat()
+        if ann and built >= 0:   # only the snow still missing on top of the open slopes
+            extra = base - stage_need(plan["stages"], built, 0)
+            ms["extra_m3"] = round(extra)
+            ms["extra_hours_at"] = {str(w): (round(extra / plan["rate"](w)) if plan["rate"](w) > 0 else None) for w in HOURS_AT}
         if remaining:
             rem = median(remaining)
             ms["remaining_m3"] = round(rem)
@@ -407,7 +434,16 @@ def analyse_spot(spot, raw):
                           "tw": tw, "nat": nat, "art": art, "native": m["snow_depth"]}
         if plan:
             runs[mid] = run_plan(plan, m["temperature_2m"], tw, rain, nat, start, N)
-            per_model[mid]["ready"] = {pid: times[i][:10] for pid, i in runs[mid]["done"].items()}
+            ready = {pid: times[i][:10] for pid, i in runs[mid]["done"].items()}
+            ann = plan["announced"]
+            if ann:   # lifts run from the announced day: ready means "built by the day before"
+                eve = (date.fromisoformat(ann["date"]) - timedelta(days=1)).isoformat()
+                for pid, k in plan["miles"].items():
+                    if k <= plan["built"]:
+                        ready[pid] = eve
+                    elif pid in ready and ready[pid] < eve:
+                        ready[pid] = eve
+            per_model[mid]["ready"] = ready
 
     # ---- daily metrics per model ----
     def model_day(pm, ix):
@@ -700,6 +736,27 @@ def opening_lines(s, op, pid):
     first = ms.get("groomed")
     park = ms.get("park")
     out = []
+    ann = op.get("announced")
+    if ann:
+        days = ann.get("hours") or []
+        hrs = "; ".join(f"{fmt_date(d['date'])} {d['from']}-{d['to']}" for d in days)
+        out.append(f"Announced by the resort ({ann.get('source')}): {s['name']} opens {fmt_date(ann['date'])} with the "
+                   f"{', '.join(x.lower() for x in ann['open'][:-1])} and {ann['open'][-1].lower()}."
+                   + (f" Hours: {hrs}." if hrs else ""))
+        m = ms.get(pid)
+        if m and not m.get("announced"):
+            eh = m.get("extra_hours_at") or {}
+            out.append(f"The {m['stage'].lower()} is not open yet. It needs about {m.get('extra_m3', 0):,} m³ more machine snow, "
+                       f"roughly {eh.get('-5')} hours at −5 °C wet-bulb ({eh.get('-3')} h at −3 °C) with all {g['count']} guns.")
+            if m["date"]:
+                rng = "" if m["earliest"] == m["latest"] else f", models range {fmt_date(m['earliest'])} to {fmt_date(m['latest'])}"
+                out.append(f"Earliest day for the {m['stage'].lower()}: {fmt_date(m['date'])} "
+                           f"({m['opened_models']} of {m['n']} models get there{rng}). Not announced yet, so check the resort first.")
+            else:
+                got = f"{m['opened_models']} of {m['n']} models" if m["n"] else "no model"
+                more = (f" The rest are about {m['remaining_h5']} hours of −5 °C snowmaking short.") if m.get("remaining_h5") is not None else ""
+                out.append(f"{m['label']}: no majority date yet - {got} make enough snow in the forecast.{more}")
+        return out
     if first:
         h = first["hours_at"]
         txt = (f"To open, {s['name']} needs about {first['snow_m3']:,} m³ of machine snow for the {first['stage'].lower()} "
