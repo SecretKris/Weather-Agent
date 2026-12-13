@@ -1,1 +1,1 @@
-{"ran_at": "2026-12-12T14:45:55Z", "ok": true, "error": null, "errors": [], "diagnostics": []}
+{"ran_at": "2026-12-13T06:00:27Z", "ok": true, "error": null, "errors": [], "diagnostics": ["deterministic ring: 57s, cost 1.0", "ECMWF IFS ensemble: 1s, cost 186.5143", "ECMWF AIFS ensemble: 1s, cost 186.5143", "GFS ensemble: 1s, cost 124.0"]}
