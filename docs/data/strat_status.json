@@ -1,1 +1,1 @@
-{"ran_at": "2026-12-23T20:47:24Z", "ok": false, "error": "TypeError: cannot unpack non-iterable NoneType object", "errors": [], "diagnostics": ["deterministic ring: 338s, cost 1.0", "ECMWF IFS ensemble: 2s, cost 186.5143", "ECMWF AIFS ensemble: 2s, cost 186.5143", "GFS ensemble: 2s, cost 124.0"]}
+{"ran_at": "2026-12-24T01:33:52Z", "ok": true, "error": null, "errors": [], "diagnostics": ["deterministic ring: 279s, cost 1.0", "ECMWF IFS ensemble: 2s, cost 186.5143", "ECMWF AIFS ensemble: 2s, cost 186.5143", "GFS ensemble: 1s, cost 124.0"]}
